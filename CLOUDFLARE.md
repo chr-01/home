@@ -20,7 +20,8 @@
    > 项目根目录的 `wrangler.toml` 已显式声明入口与静态资源，兼容 Vite 4（无需升级 Vite）
 3. **创建 KV 数据库**（后台保存数据用）：
    - 左侧 **KV** → **Create namespace**（名字随意，如 `home-config`）
-4. **绑定到 Worker**：进入 `home` Worker → **Settings → Bindings** → **Add** → **KV namespace**
+4. **绑定 KV 数据库** ：
+   - 进入刚刚部署的项目，上方 **设置** → **绑定** → **添加绑定** → **KV命名空间** → **添加绑定**
    - Variable name 填 `HOME_CONFIG`（必须一模一样）
    - Namespace 选刚创建的 → **Deploy**（绑定需要一次新部署才生效）
 5. 打开 `https://你的域名/admin` 设置管理密码 → 开始配置站点
