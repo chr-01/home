@@ -1,0 +1,17 @@
+# Cloudflare Workers 部署配置
+# 显式声明入口与静态资源，避免 wrangler 自动配置 Vite 插件（那要求 Vite ≥ 6）
+name = "home"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# 前端构建产物（npm run build 输出到 dist/）
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"
+
+# 数据库绑定：Workers KV
+# 1) 创建：npx wrangler kv namespace create HOME_CONFIG   （或后台 Workers → KV 创建）
+# 2) 将返回的 id 填到下面，或在 Cloudflare 后台 Settings → Bindings 添加变量 HOME_CONFIG
+# [[kv_namespaces]]
+# binding = "HOME_CONFIG"
+# id = "你的KV命名空间ID（32位十六进制）"
