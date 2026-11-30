@@ -6,20 +6,12 @@ import vue from "@vitejs/plugin-vue";
 import AutoImport from "unplugin-auto-import/vite";
 import Components from "unplugin-vue-components/vite";
 import viteCompression from "vite-plugin-compression";
-import { copyFileSync } from "node:fs";
 
 // https://vitejs.dev/config/
 export default ({ mode }) =>
   defineConfig({
     plugins: [
       vue(),
-      {
-        // 将后台管理页复制进 dist（Cloudflare/静态托管经 /admin 重写访问）
-        name: "copy-admin-html",
-        closeBundle() {
-          copyFileSync("server/admin.html", "dist/admin.html");
-        },
-      },
       AutoImport({
         imports: ["vue"],
         resolvers: [ElementPlusResolver()],

@@ -103,8 +103,6 @@ npm install
 npm run build          # 构建前端，产物在 dist/
 node server/index.js   # 或 pm2 start server/index.js --name home
 ```
-#### 方式四：Cloudflare部署
--请查看[Cloudflare.md](https://github.com/chr-01/home/blob/main/CLOUDFLARE.md)
 
 ### 后台管理
 
