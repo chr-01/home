@@ -23,9 +23,8 @@ const resolveServerFile = (name) => {
   return candidates[0];
 };
 
-// 可选 Upstash Redis 持久化（Vercel 冷启动不丢数据）：
-// 在环境变量里配置 UPSTASH_REDIS_REST_URL 与 UPSTASH_REDIS_REST_TOKEN 即自动启用
-// 兼容两种命名：Upstash 官方（UPSTASH_*）与 Vercel Storage 集成（KV_REST_API_*）
+// 可选 Upstash Redis 持久化（Vercel 多实例/冷启动数据一致）：
+// 配置 UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN（或 Vercel Storage 的 KV_REST_API_*）即自动启用
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 const REDIS_KEY = "home:data";
@@ -38,26 +37,27 @@ const defaultData = () => ({
     domain: "example.com",
     title: "Exampleの主页",
     description: "Hello World ! 这是一个示例主页",
-    keywords: "無名,个人主页",
+    keywords: "Example,个人主页",
     author: "Example",
     icp: "",
-    start: "2020-10-24",
+    start: "2026-01-01",
     descHello: "Hello World !",
     descText: "这是我的个人主页，欢迎来做客～",
   },
   social: [],
+  sessions: {},
   ui: {
-    showClockIcon: false, // 花体字左侧图标（false = 隐藏）
-    playerMode: "external", // external = 外显 | hitokoto = 单击一言打开
+    showClockIcon: false,
+    playerMode: "external",
   },
   weather: {
-    provider: "openmeteo", // openmeteo | wttr | amap
+    provider: "openmeteo",
     city: "北京",
     amapKey: "",
   },
 });
 
-function readData() {
+function readLocal() {
   try {
     return { ...defaultData(), ...JSON.parse(fs.readFileSync(dataFile, "utf-8")) };
   } catch {
@@ -65,41 +65,61 @@ function readData() {
   }
 }
 
-function writeData(data) {
+// 从 Upstash 拉取（历史双重编码数据自动兼容）
+async function pullRemote() {
+  const res = await fetch(`${REDIS_URL}/get/${REDIS_KEY}`, {
+    headers: { Authorization: `Bearer ${REDIS_TOKEN}` },
+    signal: AbortSignal.timeout(5000),
+  });
+  const json = await res.json();
+  if (!json || json.result == null) return null;
+  let v = json.result;
+  if (typeof v === "string") {
+    try { v = JSON.parse(v); } catch { return null; }
+    if (typeof v === "string") { try { v = JSON.parse(v); } catch { return null; } }
+  }
+  return v && typeof v === "object" ? v : null;
+}
+
+// 请求前刷新缓存（短 TTL 防止每个静态请求都打一次 REST）
+let cache = { at: 0, data: null };
+async function refreshCache() {
+  if (!REDIS_URL || !REDIS_TOKEN) return;
+  if (cache.data && Date.now() - cache.at < 1500) return;
+  try {
+    const remote = await pullRemote();
+    cache = { at: Date.now(), data: remote ? { ...defaultData(), ...remote } : readLocal() };
+  } catch (e) {
+    console.error("Upstash 读取失败:", e.message);
+  }
+}
+
+function readData() {
+  return cache.data ?? readLocal();
+}
+
+// 写穿：本地文件 + Upstash（写成功才算保存成功，避免静默丢失）
+async function writeData(data) {
+  cache = { at: Date.now(), data };
   try {
     fs.writeFileSync(dataFile, JSON.stringify(data, null, 2), "utf-8");
   } catch (e) {
     console.error("配置写入失败:", e.message);
   }
-  // 异步镜像到 Upstash（成功与否不影响主流程）
   if (REDIS_URL && REDIS_TOKEN) {
-    fetch(`${REDIS_URL}/set/${REDIS_KEY}`, {
+    const res = await fetch(REDIS_URL, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${REDIS_TOKEN}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(JSON.stringify(data)),
-      signal: AbortSignal.timeout(5000),
-    }).catch(() => {});
-  }
-}
-
-// 冷启动时从 Upstash 恢复配置（配置了才生效）
-if (REDIS_URL && REDIS_TOKEN) {
-  try {
-    const res = await fetch(`${REDIS_URL}/get/${REDIS_KEY}`, {
-      headers: { Authorization: `Bearer ${REDIS_TOKEN}` },
+      body: JSON.stringify(["SET", REDIS_KEY, JSON.stringify(data)]),
       signal: AbortSignal.timeout(5000),
     });
-    const json = await res.json();
-    if (json && json.result) {
-      const remote = JSON.parse(json.result);
-      fs.writeFileSync(dataFile, JSON.stringify(remote, null, 2), "utf-8");
-      console.log("已从 Upstash 恢复配置");
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json.error) {
+      throw new Error(json.error || `Upstash 写入失败（HTTP ${res.status}）`);
     }
-  } catch (e) {
-    console.error("Upstash 恢复失败（使用本地配置）:", e.message);
   }
 }
 
@@ -108,35 +128,35 @@ if (REDIS_URL && REDIS_TOKEN) {
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const hashPassword = (salt, pwd) => sha256(salt + pwd);
 
-// 会话（内存态，重启需重新登录）
-const sessions = new Map(); // token -> 过期时间戳
+// 会话随数据持久化（Vercel 多实例下登录态不丢）
 const SESSION_TTL = 24 * 60 * 60 * 1000; // 24h
-const loginAttempts = new Map(); // ip -> { count, resetAt }
+const loginAttempts = new Map();
 const MAX_ATTEMPTS = 10;
 const LOCK_TIME = 10 * 60 * 1000;
 
 const clientIp = (req) =>
   (req.get("x-forwarded-for") || req.ip || "").split(",")[0].trim() || "unknown";
 
-const createSession = () => {
+const createSession = (data) => {
   const token = crypto.randomBytes(32).toString("hex");
-  sessions.set(token, Date.now() + SESSION_TTL);
+  data.sessions = data.sessions || {};
+  data.sessions[token] = Date.now() + SESSION_TTL;
   return token;
 };
 
-const isValidToken = (req) => {
+const isValidToken = (req, data) => {
   const token = req.get("X-Admin-Token") || "";
-  const exp = sessions.get(token);
+  const exp = data.sessions && data.sessions[token];
   if (!exp) return false;
   if (Date.now() > exp) {
-    sessions.delete(token);
+    delete data.sessions[token];
     return false;
   }
   return true;
 };
 
 const requireAuth = (req, res, next) => {
-  if (isValidToken(req)) return next();
+  if (isValidToken(req, readData())) return next();
   res.status(401).json({ error: "未登录或登录已过期" });
 };
 
@@ -155,7 +175,7 @@ if (process.env.ADMIN_PASSWORD) {
   const d = readData();
   if (!d.adminHash) {
     setPassword(d, process.env.ADMIN_PASSWORD);
-    writeData(d);
+    await writeData(d);
     console.log("已通过环境变量初始化管理密码");
   }
 }
@@ -165,12 +185,18 @@ if (process.env.ADMIN_PASSWORD) {
 const app = express();
 app.use(express.json({ limit: "2mb" }));
 
-app.get("/api/auth/status", (req, res) => {
-  const data = readData();
-  res.json({ needSetup: !data.adminHash, authed: isValidToken(req) });
+// 每个请求前从 Upstash 刷新配置缓存（保证多实例数据一致）
+app.use(async (req, res, next) => {
+  try { await refreshCache(); } catch { /* 读缓存兜底 */ }
+  next();
 });
 
-app.post("/api/auth/setup", (req, res) => {
+app.get("/api/auth/status", async (req, res) => {
+  const data = readData();
+  res.json({ needSetup: !data.adminHash, authed: isValidToken(req, data) });
+});
+
+app.post("/api/auth/setup", async (req, res) => {
   const data = readData();
   if (data.adminHash) return res.status(400).json({ error: "已设置过密码，请直接登录" });
   const { password } = req.body || {};
@@ -178,11 +204,12 @@ app.post("/api/auth/setup", (req, res) => {
     return res.status(400).json({ error: "密码至少 6 位" });
   }
   setPassword(data, password);
-  writeData(data);
-  res.json({ token: createSession() });
+  const token = createSession(data);
+  await await writeData(data);
+  res.json({ token });
 });
 
-app.post("/api/auth/login", (req, res) => {
+app.post("/api/auth/login", async (req, res) => {
   const ip = clientIp(req);
   const attempt = loginAttempts.get(ip);
   if (attempt && attempt.count >= MAX_ATTEMPTS && Date.now() < attempt.resetAt) {
@@ -198,15 +225,19 @@ app.post("/api/auth/login", (req, res) => {
     return res.status(401).json({ error: "密码错误" });
   }
   loginAttempts.delete(ip);
-  res.json({ token: createSession() });
+  const token = createSession(data);
+  await await writeData(data);
+  res.json({ token });
 });
 
-app.post("/api/auth/logout", requireAuth, (req, res) => {
-  sessions.delete(req.get("X-Admin-Token") || "");
+app.post("/api/auth/logout", requireAuth, async (req, res) => {
+  const data = readData();
+  delete (data.sessions || {})[req.get("X-Admin-Token") || ""];
+  await await writeData(data);
   res.json({ ok: true });
 });
 
-app.post("/api/auth/change-password", requireAuth, (req, res) => {
+app.post("/api/auth/change-password", requireAuth, async (req, res) => {
   const data = readData();
   const { oldPassword, newPassword } = req.body || {};
   if (!checkPassword(data, oldPassword)) {
@@ -216,36 +247,36 @@ app.post("/api/auth/change-password", requireAuth, (req, res) => {
     return res.status(400).json({ error: "新密码至少 6 位" });
   }
   setPassword(data, newPassword);
-  writeData(data);
-  // 使旧会话全部失效
-  sessions.clear();
-  res.json({ token: createSession() });
+  data.sessions = {};
+  const token = createSession(data);
+  await await writeData(data);
+  res.json({ token });
 });
 
 /* ---------------- API ---------------- */
 
 // 全量配置（不含密码字段）；apiVersion 供后台检测服务端是否为旧版
-app.get("/api/config", (req, res) => {
-  const { adminHash, adminSalt, ...rest } = readData();
+app.get("/api/config", async (req, res) => {
+  const { adminHash, adminSalt, sessions: _sess, ...rest } = readData();
   res.json({ ...rest, apiVersion: 4 });
 });
 
 // 网站列表
-app.get("/api/links", (req, res) => {
+app.get("/api/links", async (req, res) => {
   res.json(readData().links || []);
 });
 
-app.post("/api/links", requireAuth, (req, res) => {
+app.post("/api/links", requireAuth, async (req, res) => {
   const { icon = "Link", name, link } = req.body || {};
   if (!name || !link) return res.status(400).json({ error: "name 与 link 必填" });
   const data = readData();
   data.links = data.links || [];
   data.links.push({ icon, name, link });
-  writeData(data);
+  await writeData(data);
   res.json(data.links);
 });
 
-app.put("/api/links", requireAuth, (req, res) => {
+app.put("/api/links", requireAuth, async (req, res) => {
   const { list = [] } = req.body || {};
   const data = readData();
   data.links = (Array.isArray(list) ? list : []).map((l) => ({
@@ -253,34 +284,34 @@ app.put("/api/links", requireAuth, (req, res) => {
     name: String(l.name || ""),
     link: String(l.link || ""),
   }));
-  writeData(data);
+  await writeData(data);
   res.json(data.links);
 });
 
-app.put("/api/links/:index", requireAuth, (req, res) => {
+app.put("/api/links/:index", requireAuth, async (req, res) => {
   const data = readData();
   const idx = Number(req.params.index);
   if (!data.links || !data.links[idx]) return res.status(404).json({ error: "条目不存在" });
   data.links[idx] = { ...data.links[idx], ...req.body };
-  writeData(data);
+  await writeData(data);
   res.json(data.links);
 });
 
-app.delete("/api/links/:index", requireAuth, (req, res) => {
+app.delete("/api/links/:index", requireAuth, async (req, res) => {
   const data = readData();
   const idx = Number(req.params.index);
   if (!data.links || !data.links[idx]) return res.status(404).json({ error: "条目不存在" });
   data.links.splice(idx, 1);
-  writeData(data);
+  await writeData(data);
   res.json(data.links);
 });
 
 // 音乐配置（全局 API 模板 + 歌曲列表）
-app.get("/api/music", (req, res) => {
+app.get("/api/music", async (req, res) => {
   res.json(readData().music);
 });
 
-app.put("/api/music", requireAuth, (req, res) => {
+app.put("/api/music", requireAuth, async (req, res) => {
   const { apiTemplate = "", songs = [] } = req.body || {};
   const data = readData();
   data.music = {
@@ -293,32 +324,32 @@ app.put("/api/music", requireAuth, (req, res) => {
       direct: !!s.direct, // true = 使用直链，忽略接口变量
     })),
   };
-  writeData(data);
+  await writeData(data);
   res.json(data.music);
 });
 
 // 背景配置
-app.get("/api/background", (req, res) => {
+app.get("/api/background", async (req, res) => {
   res.json(readData().background);
 });
 
-app.put("/api/background", requireAuth, (req, res) => {
+app.put("/api/background", requireAuth, async (req, res) => {
   const { type, url } = req.body || {};
   const data = readData();
   data.background = {
     type: ["default", "image", "video"].includes(type) ? type : "default",
     url: String(url || ""),
   };
-  writeData(data);
+  await writeData(data);
   res.json(data.background);
 });
 
 // 站点信息（标题/描述/页脚/简介）
-app.get("/api/site", (req, res) => {
+app.get("/api/site", async (req, res) => {
   res.json(readData().site);
 });
 
-app.put("/api/site", requireAuth, (req, res) => {
+app.put("/api/site", requireAuth, async (req, res) => {
   const data = readData();
   const allowed = [
     "domain", "title", "description", "keywords", "author",
@@ -328,16 +359,16 @@ app.put("/api/site", requireAuth, (req, res) => {
   for (const k of allowed) {
     if (k in (req.body || {})) data.site[k] = String(req.body[k] ?? "");
   }
-  writeData(data);
+  await writeData(data);
   res.json(data.site);
 });
 
 // 联系方式（社交链接）
-app.get("/api/social", (req, res) => {
+app.get("/api/social", async (req, res) => {
   res.json(readData().social || []);
 });
 
-app.put("/api/social", requireAuth, (req, res) => {
+app.put("/api/social", requireAuth, async (req, res) => {
   const { list = [] } = req.body || {};
   const data = readData();
   data.social = (Array.isArray(list) ? list : []).map((s) => ({
@@ -350,32 +381,32 @@ app.put("/api/social", requireAuth, (req, res) => {
     info: String(s.info || ""),
     qr: String(s.qr || ""),
   }));
-  writeData(data);
+  await writeData(data);
   res.json(data.social);
 });
 
 // UI 设置（图标 / 播放器位置）
-app.get("/api/ui", (req, res) => {
+app.get("/api/ui", async (req, res) => {
   res.json(readData().ui);
 });
 
-app.put("/api/ui", requireAuth, (req, res) => {
+app.put("/api/ui", requireAuth, async (req, res) => {
   const { showClockIcon, playerMode } = req.body || {};
   const data = readData();
   data.ui = {
     showClockIcon: !!showClockIcon,
     playerMode: playerMode === "hitokoto" ? "hitokoto" : "external",
   };
-  writeData(data);
+  await writeData(data);
   res.json(data.ui);
 });
 
 // 天气配置（接口 + 城市）
-app.get("/api/weather", (req, res) => {
+app.get("/api/weather", async (req, res) => {
   res.json(readData().weather);
 });
 
-app.put("/api/weather", requireAuth, (req, res) => {
+app.put("/api/weather", requireAuth, async (req, res) => {
   const { provider, city, amapKey } = req.body || {};
   const data = readData();
   data.weather = {
@@ -383,7 +414,7 @@ app.put("/api/weather", requireAuth, (req, res) => {
     city: String(city || ""),
     amapKey: String(amapKey || ""),
   };
-  writeData(data);
+  await writeData(data);
   res.json(data.weather);
 });
 
@@ -470,7 +501,7 @@ app.get("/api/weather-now", async (req, res) => {
 
 /* ---------------- 后台管理页 ---------------- */
 
-app.get(["/admin", "/admin/"], (req, res) => {
+app.get(["/admin", "/admin/"], async (req, res) => {
   res.sendFile(resolveServerFile("admin.html"));
 });
 
