@@ -81,6 +81,7 @@ bash -c "$(curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/chr
    - 创建数据库（名字随意），创建完成后点 **Connect to Project** 选择你的项目——环境变量会**自动注入**
    - 也可以在数据库的 `.env.local` 标签页里手动把 `KV_REST_API_URL` 和 `KV_REST_API_TOKEN` 两项复制到项目 Settings → Environment Variables
 3. **重新 Deploy 一次**（环境变量只对新部署生效）
+   - 在 Vercel 项目页面左侧菜单点 **Developments** → **右侧三个点**（如果没有三个点，请先进入你的项目，再点击Deployments！如果严格遵守本教程，项目名应该叫home） → 选择 **Redeploy**
 4. （可选）构建期文案定制：添加 `VITE_*` 环境变量（见下方配置表）
 
 两种变量命名都支持（任选其一即可）：
