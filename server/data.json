@@ -1,0 +1,67 @@
+{
+  "links": [
+    {
+      "icon": "/images/icon/github.png",
+      "name": "GitHub",
+      "link": "https://github.com/example"
+    }
+  ],
+  "music": {
+    "apiTemplate": "https://music.163.com/song/media/outer/url?id={id}",
+    "songs": [
+      {
+        "name": "Example Song",
+        "artist": "Example Artist",
+        "vars": {
+          "id": "123456"
+        },
+        "url": "",
+        "direct": false
+      }
+    ]
+  },
+  "background": {
+    "type": "default",
+    "url": ""
+  },
+  "site": {
+    "domain": "example.com",
+    "title": "Exampleの主页",
+    "description": "Hello World ! 这是一个示例主页",
+    "keywords": "Example,个人主页",
+    "author": "Example",
+    "icp": "",
+    "start": "2026-01-01",
+    "descHello": "Hello World !",
+    "descText": "这是我的个人主页，欢迎来做客～"
+  },
+  "social": [
+    {
+      "name": "GitHub",
+      "icon": "/images/icon/github.png",
+      "tip": "去 GitHub 看看",
+      "url": "https://github.com/example",
+      "type": "link",
+      "info": "",
+      "qr": ""
+    },
+    {
+      "name": "QQ",
+      "icon": "/images/icon/qq.png",
+      "tip": "有什么事吗",
+      "url": "",
+      "type": "contact",
+      "info": "123456",
+      "qr": ""
+    }
+  ],
+  "ui": {
+    "showClockIcon": false,
+    "playerMode": "external"
+  },
+  "weather": {
+    "provider": "openmeteo",
+    "city": "北京",
+    "amapKey": ""
+  }
+}

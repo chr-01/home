@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>主页后台管理</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    font-family: "HarmonyOS_Regular", "Microsoft YaHei", sans-serif;
+    color: #eaeaea;
+    background: #1b1d23 url("/images/background1.jpg") center/cover fixed no-repeat;
+    padding: 32px 16px 64px;
+  }
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background: rgba(10, 12, 18, 0.72);
+    backdrop-filter: blur(26px);
+    -webkit-backdrop-filter: blur(26px);
+    z-index: -1;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 {
+    font-size: 26px; font-weight: 600; letter-spacing: 1px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  h1 a { font-size: 13px; color: #9db8d8; text-decoration: none; font-weight: 400; }
+  h1 a:hover { color: #fff; }
+  h1 .ghost {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.14);
+    padding: 5px 12px; font-size: 12px; cursor: pointer; color: #fff;
+  }
+  h1 .ghost:hover { background: rgba(255,255,255,0.16); }
+  .sub { margin: 8px 0 26px; color: #9aa3b2; font-size: 13px; }
+
+  /* ---- 分页 ---- */
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px;
+  }
+  .tab {
+    padding: 9px 18px; border-radius: 10px; font-size: 13.5px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.05); color: #aab3c5;
+    transition: all 0.25s;
+  }
+  .tab:hover { background: rgba(255,255,255,0.1); color: #fff; }
+  .tab.active {
+    background: rgba(120, 150, 255, 0.22); color: #fff;
+    border-color: rgba(140, 170, 255, 0.45);
+  }
+  .page { display: none; }
+  .page.show { display: block; }
+
+  .card {
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 14px;
+    padding: 22px 22px 18px;
+    margin-bottom: 22px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .card h2 { font-size: 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #9db8ff; }
+  .desc { color: #8a93a6; font-size: 12.5px; line-height: 1.8; margin-bottom: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .field label { font-size: 12px; color: #8a93a6; }
+  input, select {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+    padding: 9px 12px;
+    color: #fff; font-size: 13.5px;
+    outline: none;
+  }
+  input:focus, select:focus { border-color: rgba(120,150,255,0.6); }
+  select option { background: #1c1e26; }
+  button {
+    border: none; border-radius: 10px; cursor: pointer;
+    padding: 9px 16px; font-size: 13px; color: #fff;
+    transition: transform 0.2s, background 0.25s;
+  }
+  button:active { transform: scale(0.96); }
+  button.primary { background: rgba(120,150,255,0.75); }
+  button.primary:hover { background: rgba(120,150,255,0.95); }
+  button.danger { background: rgba(255,100,110,0.22); color: #ff9aa2; }
+  button.danger:hover { background: rgba(255,100,110,0.4); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .grid-2 .full { grid-column: 1 / -1; }
+  @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .actions { margin-top: 14px; display: flex; gap: 10px; }
+
+  /* ---- 一行式条目 ---- */
+  .row-item {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 10px 12px; margin-bottom: 10px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+  }
+  .row-item .idx {
+    min-width: 34px; font-size: 11px; color: #8a93a6; text-align: center;
+  }
+  .row-item input { padding: 7px 10px; font-size: 12.5px; }
+  .row-item select { padding: 7px 8px; font-size: 12.5px; }
+  .w-sm { width: 90px; }
+  .w-md { width: 130px; }
+  .w-lg { width: 180px; }
+  .row-item .grow { flex: 1 1 150px; min-width: 130px; }
+  .row-item .end { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  .switch {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; color: #aab3c5; cursor: pointer; white-space: nowrap;
+    user-select: none;
+  }
+  .switch input { width: 15px; height: 15px; accent-color: #7896ff; }
+
+  .add-bar {
+    display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px;
+  }
+  .add-bar input { padding: 8px 10px; font-size: 12.5px; }
+  .chips {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+  }
+  .chip {
+    padding: 5px 12px; border-radius: 999px;
+    background: rgba(120,150,255,0.16); font-size: 12px; color: #b9c7ff;
+    border: 1px dashed rgba(120,150,255,0.45);
+  }
+
+  /* ---- 登录门 ---- */
+  .gate {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 50;
+  }
+  .gate-card {
+    width: min(400px, 92vw);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    padding: 32px 28px;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
+  }
+  .gate-card h2 { font-size: 20px; margin-bottom: 6px; }
+  .gate-card .desc { margin-bottom: 18px; }
+  .gate-card input { width: 100%; margin-bottom: 12px; }
+  .gate-card button { width: 100%; padding: 11px; font-size: 14px; }
+  .gate-tip { margin-top: 14px; font-size: 11.5px; color: #7f8794; line-height: 1.7; }
+
+  /* ---- toast ---- */
+  #toast {
+    position: fixed; left: 50%; bottom: 34px;
+    transform: translateX(-50%) translateY(16px);
+    background: rgba(20, 22, 30, 0.92);
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 11px 20px; border-radius: 999px;
+    font-size: 13px; opacity: 0; pointer-events: none;
+    transition: all 0.3s; z-index: 100;
+    max-width: 86vw; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<!-- 登录门：未登录 / 首次设置密码 -->
+<div id="gate" class="gate">
+  <div class="gate-card">
+    <h2 id="gateTitle">后台登录</h2>
+    <p class="desc" id="gateDesc">请输入管理密码</p>
+    <div id="gateLogin">
+      <input id="loginPwd" type="password" placeholder="管理密码" onkeydown="if(event.key==='Enter')doLogin()" />
+      <button class="primary" onclick="doLogin()">登录</button>
+    </div>
+    <div id="gateSetup" style="display:none">
+      <input id="setupPwd" type="password" placeholder="设置密码（至少 6 位）" />
+      <input id="setupPwd2" type="password" placeholder="再输一遍确认" onkeydown="if(event.key==='Enter')doSetup()" />
+      <button class="primary" onclick="doSetup()">设置并进入</button>
+    </div>
+    <p class="gate-tip">首次使用请先设置管理密码，之后所有修改操作都需登录。</p>
+  </div>
+</div>
+
+<div class="wrap" id="mainWrap" style="display:none">
+  <h1>主页后台管理
+    <a href="/" target="_blank">← 返回主页</a>
+    <button class="ghost" onclick="showChangePwd()">修改密码</button>
+    <button class="ghost" onclick="doLogout()">退出登录</button>
+  </h1>
+  <p class="sub">分页管理：站点 / 网站 / 音乐 / 联系方式 / 背景 / 天气，每页填完点底部保存。</p>
+
+  <!-- 修改密码（默认折叠） -->
+  <section class="card" id="pwdCard" style="display:none">
+    <h2><span class="dot"></span>修改密码</h2>
+    <div class="grid-2">
+      <div class="field"><label>原密码</label><input id="oldPwd" type="password" /></div>
+      <div class="field"><label>新密码（至少 6 位）</label><input id="newPwd" type="password" /></div>
+      <div class="field"><label>再输一遍新密码</label><input id="newPwd2" type="password" /></div>
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="doChangePwd()">确认修改</button>
+    </div>
+  </section>
+
+  <!-- 分页导航 -->
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-page="site">站点设置</button>
+    <button class="tab" data-page="links">网站列表</button>
+    <button class="tab" data-page="music">音乐设置</button>
+    <button class="tab" data-page="social">联系方式</button>
+    <button class="tab" data-page="ui">UI 设置</button>
+    <button class="tab" data-page="weather">天气设置</button>
+  </nav>
+
+  <!-- ========== 站点设置 ========== -->
+  <section class="page show" id="page-site">
+    <div class="card">
+      <h2><span class="dot"></span>站点设置</h2>
+      <p class="desc">页面标题、描述、主页大字与页脚文字。保存后主页<b>刷新即生效</b>，无需重新构建。</p>
+      <div class="grid-2">
+        <div class="field"><label>页面标题（浏览器标签）</label>
+          <input id="siteTitle" placeholder="Exampleの主页" /></div>
+        <div class="field"><label>站点域名（主页大花体字）</label>
+          <input id="siteDomain" placeholder="example.com" /></div>
+        <div class="field full"><label>页面描述（SEO description）</label>
+          <input id="siteDesc" placeholder="一个默默无闻的主页" /></div>
+        <div class="field full"><label>关键词（SEO keywords，逗号分隔）</label>
+          <input id="siteKeywords" placeholder="关键词1,关键词2" /></div>
+        <div class="field"><label>页脚作者名</label>
+          <input id="siteAuthor" placeholder="Example" /></div>
+        <div class="field"><label>建站日期（页脚显示年份）</label>
+          <input id="siteStart" placeholder="2026-01-01 或 2026" /></div>
+        <div class="field"><label>页脚备案号（没有留空）</label>
+          <input id="siteIcp" placeholder="豫ICP备..." /></div>
+        <div class="field"><label>主页简介 · 第一句</label>
+          <input id="siteDescHello" placeholder="Hello World !" /></div>
+        <div class="field full"><label>主页简介 · 第二句</label>
+          <input id="siteDescText" placeholder="一个建立于 21 世纪的小站" /></div>
+      </div>
+      <div class="actions">
+        <button class="primary" onclick="saveSite()">保存站点设置</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 网站列表 ========== -->
+  <section class="page" id="page-links">
+    <div class="card">
+      <h2><span class="dot"></span>网站列表</h2>
+      <p class="desc">主页右侧的网站卡片。图标从下拉里选，选"自定义"可填任意图标地址。</p>
+      <div id="linksList"></div>
+      <div class="add-bar">
+        <select id="newIcon" style="width:130px"></select>
+        <input id="newName" placeholder="名称" style="width:130px" />
+        <input id="newLink" placeholder="链接 https://..." style="flex:1;min-width:180px" />
+        <button class="primary" onclick="addLink()">＋ 添加</button>
+      </div>
+      <div class="actions">
+        <button class="primary" onclick="saveLinks()">保存网站列表</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 音乐设置 ========== -->
+  <section class="page" id="page-music">
+    <div class="card">
+      <h2><span class="dot"></span>音乐接口</h2>
+      <p class="desc">
+        接口地址里的 <code>{id}</code>、<code>{keyword}</code> 等花括号变量，会在每首歌里填值。
+        不想用接口？在歌曲行打开「使用直链」，直接粘贴 mp3 链接即可（直链与变量二选一）。
+      </p>
+      <div class="field full">
+        <label>音乐接口模板（可留空）</label>
+        <input id="apiTemplate" placeholder="https://music.163.com/song/media/outer/url?id={id}" />
+      </div>
+      <div class="chips" id="varChips"></div>
+    </div>
+    <div class="card">
+      <h2><span class="dot"></span>歌曲列表</h2>
+      <div id="songsList"></div>
+      <div class="add-bar">
+        <input id="newNameSong" placeholder="歌曲名" style="width:130px" />
+        <input id="newArtist" placeholder="歌手" style="width:120px" />
+        <input id="newId" placeholder="变量值（如 id）" style="width:180px" />
+        <button class="primary" onclick="addSong()">＋ 添加</button>
+      </div>
+      <div class="actions">
+        <button class="primary" onclick="saveSongs()">保存音乐设置</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 联系方式 ========== -->
+  <section class="page" id="page-social">
+    <div class="card">
+      <h2><span class="dot"></span>联系方式</h2>
+      <p class="desc">
+        主页左侧的社交图标行。图标从下拉里选；行为选<b>跳转链接</b>时填链接，选<b>弹窗显示</b>时填弹窗文字/二维码（页面内玻璃小窗展示，不跳转、不弹浏览器窗）。
+      </p>
+      <div id="socialList"></div>
+      <div class="add-bar">
+        <select id="socIcon" style="width:130px"></select>
+        <input id="socName" placeholder="名称" style="width:100px" />
+        <input id="socTip" placeholder="悬停提示语" style="width:130px" />
+        <button class="primary" onclick="addSocial()">＋ 添加</button>
+      </div>
+      <div class="actions">
+        <button class="primary" onclick="saveSocial()">保存联系方式</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== UI 设置 ========== -->
+  <section class="page" id="page-ui">
+    <div class="card">
+      <h2><span class="dot"></span>1 · 花体字左侧图标</h2>
+      <p class="desc">主页大号域名（花体字）左侧的小图标，可显示或隐藏。默认<b>隐藏</b>。</p>
+      <div class="field">
+        <label>图标显示</label>
+        <select id="uiShowClock">
+          <option value="off">隐藏（推荐）</option>
+          <option value="on">显示</option>
+        </select>
+      </div>
+    </div>
+    <div class="card">
+      <h2><span class="dot"></span>2 · 播放器位置</h2>
+      <p class="desc">
+        <b>外显</b>：播放器常驻显示在主页简介下方（默认）。<br>
+        <b>一言打开（原版）</b>：播放器隐藏，鼠标悬停一言卡片时顶部浮现「打开音乐播放器」条，点击它打开播放器——与 imsyy 原版交互完全一致（点击一言文字任何时候都是换下一条）。
+      </p>
+      <div class="field">
+        <label>播放器模式</label>
+        <select id="uiPlayerMode">
+          <option value="external">外显（推荐）</option>
+          <option value="hitokoto">一言打开（原版）</option>
+        </select>
+      </div>
+    </div>
+    <div class="card">
+      <h2><span class="dot"></span>3 · 背景设置</h2>
+      <p class="desc">
+        默认使用内置随机壁纸；自定义图片填图片网址（后缀 .jpg/.png 等）；自定义视频填 mp4/webm 直链（自动静音循环播放）。
+      </p>
+      <div class="grid-2">
+        <div class="field"><label>背景类型</label>
+          <select id="bgType">
+            <option value="default">默认（内置壁纸）</option>
+            <option value="image">自定义图片</option>
+            <option value="video">自定义视频（静音循环）</option>
+          </select></div>
+        <div class="field"><label>背景地址</label>
+          <input id="bgUrl" placeholder="留空则使用内置壁纸" /></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2><span class="dot"></span>一键切换为原版 UI</h2>
+      <p class="desc">
+        一键切回 imsyy 原版界面风格：<b>显示</b>花体字图标 + 播放器改为<b>单击一言打开</b> + 背景恢复<b>默认壁纸</b>，立即生效。
+      </p>
+      <div class="actions">
+        <button class="primary" onclick="presetOriginalUI()">一键切换为原版 UI</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="saveUi()">保存 UI 设置</button>
+    </div>
+  </section>
+
+  <!-- ========== 天气设置 ========== -->
+  <section class="page" id="page-weather">
+    <div class="card">
+      <h2><span class="dot"></span>天气设置</h2>
+      <p class="desc">
+        选择天气数据来源并指定城市。Open-Meteo 与 wttr.in <b>免密钥</b>可直接使用；高德需自备 Web服务 Key。
+        服务端会自动多源兜底，某个接口访问不了时换下一个。
+      </p>
+      <div class="grid-2">
+        <div class="field"><label>数据来源</label>
+          <select id="wxProvider">
+            <option value="openmeteo">Open-Meteo（免密钥）</option>
+            <option value="wttr">wttr.in（免密钥）</option>
+            <option value="amap">高德天气（需 Key）</option>
+          </select></div>
+        <div class="field"><label>城市</label>
+          <input id="wxCity" placeholder="如：天津 / 北京 / Tokyo" /></div>
+        <div class="field full"><label>高德 Web服务 Key（仅高德接口需要）</label>
+          <input id="wxKey" placeholder="留空则不使用高德" /></div>
+      </div>
+      <div class="actions">
+        <button class="primary" onclick="saveWeather()">保存天气配置</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ---------- state ---------- */
+const state = {
+  links: [],
+  songs: [],
+  apiTemplate: "",
+};
+
+let social = [];
+let adminToken = localStorage.getItem("adminToken") || "";
+
+/* ---------- utils ---------- */
+
+function val(id) {
+  return document.getElementById(id).value.trim();
+}
+
+function escapeAttr(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function toast(msg, ms = 2600) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove("show"), ms);
+}
+
+async function api(path, method = "GET", body) {
+  const headers = { "Content-Type": "application/json" };
+  if (adminToken) headers["X-Admin-Token"] = adminToken;
+  const res = await fetch(path, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (res.status === 401) {
+    adminToken = "";
+    localStorage.removeItem("adminToken");
+    showGate("login", "登录已过期，请重新登录");
+    throw new Error("未登录");
+  }
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+  return res.json();
+}
+
+/* ---------- 图标下拉 ---------- */
+
+const ICON_PRESETS = [
+  { name: "GitHub", icon: "/images/icon/github.png" },
+  { name: "BiliBili", icon: "/images/icon/bilibili.png" },
+  { name: "QQ", icon: "/images/icon/qq.png" },
+  { name: "Email", icon: "/images/icon/email.png" },
+  { name: "Twitter", icon: "/images/icon/twitter.png" },
+  { name: "Telegram", icon: "/images/icon/telegram.png" },
+  { name: "抖音", icon: "/images/icon/douyin.png" },
+  { name: "快手", icon: "/images/icon/kuaishou.png" },
+  { name: "微信", icon: "/images/icon/wechat.png" },
+];
+
+function iconOptions(selectedIcon) {
+  const opts = ICON_PRESETS.map((p) =>
+    `<option value="${p.icon}" ${p.icon === selectedIcon ? "selected" : ""}>${p.name}</option>`
+  );
+  const isCustom = selectedIcon && !ICON_PRESETS.some((p) => p.icon === selectedIcon);
+  opts.push(`<option value="__custom__" ${isCustom ? "selected" : ""}>自定义</option>`);
+  return opts.join("");
+}
+
+/* ---------- 认证 ---------- */
+
+function showGate(mode, msg) {
+  document.getElementById("gate").style.display = "flex";
+  document.getElementById("mainWrap").style.display = "none";
+  const isSetup = mode === "setup";
+  document.getElementById("gateLogin").style.display = isSetup ? "none" : "block";
+  document.getElementById("gateSetup").style.display = isSetup ? "block" : "none";
+  document.getElementById("gateTitle").textContent = isSetup ? "首次使用 · 设置密码" : "后台登录";
+  document.getElementById("gateDesc").textContent = msg || (isSetup ? "请设置管理密码（至少 6 位）" : "请输入管理密码");
+}
+
+function showApp() {
+  document.getElementById("gate").style.display = "none";
+  document.getElementById("mainWrap").style.display = "block";
+}
+
+async function boot() {
+  let st = { needSetup: false, authed: false };
+  try {
+    const res = await fetch("/api/auth/status", {
+      headers: adminToken ? { "X-Admin-Token": adminToken } : {},
+    });
+    st = await res.json();
+  } catch {
+    return toast("无法连接后台服务");
+  }
+  if (st.authed) {
+    showApp();
+    init();
+  } else if (st.needSetup) {
+    showGate("setup");
+  } else {
+    showGate("login");
+  }
+}
+
+async function doSetup() {
+  const pwd = document.getElementById("setupPwd").value;
+  const pwd2 = document.getElementById("setupPwd2").value;
+  if (pwd.length < 6) return toast("密码至少 6 位");
+  if (pwd !== pwd2) return toast("两次输入不一致");
+  try {
+    const r = await api("/api/auth/setup", "POST", { password: pwd });
+    adminToken = r.token;
+    localStorage.setItem("adminToken", adminToken);
+    toast("密码已设置");
+    showApp();
+    init();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function doLogin() {
+  const pwd = document.getElementById("loginPwd").value;
+  if (!pwd) return toast("请输入密码");
+  try {
+    const r = await api("/api/auth/login", "POST", { password: pwd });
+    adminToken = r.token;
+    localStorage.setItem("adminToken", adminToken);
+    toast("登录成功");
+    showApp();
+    init();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function doLogout() {
+  try { await api("/api/auth/logout", "POST"); } catch {}
+  adminToken = "";
+  localStorage.removeItem("adminToken");
+  showGate("login", "已退出登录");
+}
+
+function showChangePwd() {
+  const card = document.getElementById("pwdCard");
+  card.style.display = card.style.display === "none" ? "block" : "none";
+}
+
+async function doChangePwd() {
+  const oldPassword = document.getElementById("oldPwd").value;
+  const newPassword = document.getElementById("newPwd").value;
+  const newPassword2 = document.getElementById("newPwd2").value;
+  if (newPassword.length < 6) return toast("新密码至少 6 位");
+  if (newPassword !== newPassword2) return toast("两次新密码不一致");
+  try {
+    const r = await api("/api/auth/change-password", "POST", { oldPassword, newPassword });
+    adminToken = r.token;
+    localStorage.setItem("adminToken", adminToken);
+    document.getElementById("pwdCard").style.display = "none";
+    toast("密码已修改，其他登录已失效");
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+/* ---------- 分页切换 ---------- */
+
+document.getElementById("tabs").addEventListener("click", (e) => {
+  const btn = e.target.closest(".tab");
+  if (!btn) return;
+  document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+  document.querySelectorAll(".page").forEach((p) => p.classList.remove("show"));
+  btn.classList.add("active");
+  document.getElementById("page-" + btn.dataset.page).classList.add("show");
+});
+
+/* ---------- 站点设置 ---------- */
+
+async function saveSite() {
+  await api("/api/site", "PUT", {
+    domain: val("siteDomain"),
+    title: val("siteTitle"),
+    description: val("siteDesc"),
+    keywords: val("siteKeywords"),
+    author: val("siteAuthor"),
+    icp: val("siteIcp"),
+    start: val("siteStart"),
+    descHello: val("siteDescHello"),
+    descText: val("siteDescText"),
+  });
+  toast("站点设置已保存，主页刷新即生效");
+}
+
+/* ---------- 网站列表 ---------- */
+
+function renderLinks() {
+  const box = document.getElementById("linksList");
+  box.innerHTML = state.links.map((l, i) => `
+    <div class="row-item">
+      <span class="idx">#${i + 1}</span>
+      <select class="w-md" onchange="pickIcon(this)">
+        ${iconOptions(l.icon)}
+      </select>
+      <input data-k="icon" data-i="${i}" data-scope="links" class="grow" value="${escapeAttr(l.icon)}" placeholder="图标地址" style="display:none" />
+      <input data-k="name" data-i="${i}" data-scope="links" class="w-md" value="${escapeAttr(l.name)}" placeholder="名称" />
+      <input data-k="link" data-i="${i}" data-scope="links" class="grow" value="${escapeAttr(l.link)}" placeholder="链接 https://..." />
+      <div class="end">
+        <button class="danger" onclick="removeLink(${i})">删除</button>
+      </div>
+    </div>`).join("");
+  bindSync(box);
+  // 初始状态：自定义图标时显示输入框
+  box.querySelectorAll(".row-item").forEach((row, i) => {
+    syncIconRow(row, state.links[i]?.icon);
+  });
+}
+
+function pickIcon(sel) {
+  const row = sel.closest(".row-item");
+  const custom = row.querySelector("input[data-k=icon]");
+  if (sel.value === "__custom__") {
+    custom.style.display = "";
+    custom.focus();
+  } else {
+    custom.style.display = "none";
+    custom.value = sel.value;
+    // 同步进数据
+    custom.dispatchEvent(new Event("input"));
+  }
+}
+
+function syncIconRow(row, icon) {
+  const custom = row.querySelector("input[data-k=icon]");
+  const sel = row.querySelector("select");
+  if (!custom || !sel) return;
+  const isCustom = icon && !ICON_PRESETS.some((p) => p.icon === icon);
+  if (isCustom) {
+    custom.style.display = "";
+    sel.value = "__custom__";
+  }
+}
+
+function bindSync(box) {
+  box.querySelectorAll("input[data-k]").forEach((el) => {
+    const sync = () => {
+      const idx = +el.dataset.i;
+      const k = el.dataset.k;
+      const scope = el.dataset.scope;
+      if (k.startsWith("var:")) {
+        const key = k.slice(4);
+        state.songs[idx].vars = state.songs[idx].vars || {};
+        state.songs[idx].vars[key] = el.value;
+        return;
+      }
+      const targets = { links: state.links, songs: state.songs, social };
+      const arr = targets[scope];
+      if (arr && arr[idx] && k in arr[idx]) arr[idx][k] = el.value;
+    };
+    el.addEventListener("input", sync);
+    el.addEventListener("change", sync);
+  });
+}
+
+function addLink() {
+  const name = val("newName"), link = val("newLink");
+  const icon = document.getElementById("newIcon").value;
+  if (icon === "__custom__") return toast("请先选择具体图标");
+  if (!name || !link) return toast("名称和链接都要填哦");
+  state.links.push({ icon, name, link });
+  document.getElementById("newName").value = "";
+  document.getElementById("newLink").value = "";
+  renderLinks();
+  toast("已添加，记得保存");
+}
+
+function removeLink(i) {
+  state.links.splice(i, 1);
+  renderLinks();
+}
+
+async function saveLinks() {
+  await api("/api/links", "PUT", { list: state.links });
+  toast("网站列表已保存，主页刷新即生效");
+}
+
+/* ---------- 音乐设置 ---------- */
+
+function extractVars(template) {
+  const keys = new Set();
+  for (const m of (template || "").matchAll(/\{(\w+)\}/g)) keys.add(m[1]);
+  return keys.size ? [...keys] : ["id"];
+}
+
+function renderVarChips() {
+  const tpl = document.getElementById("apiTemplate").value;
+  const keys = extractVars(tpl);
+  document.getElementById("varChips").innerHTML =
+    keys.map((k) => `<span class="chip">{${k}}</span>`).join("") +
+    `<span class="chip" style="opacity:.7">接口留空 = 只用直链</span>`;
+}
+
+function renderSongs() {
+  const keys = extractVars(document.getElementById("apiTemplate").value || state.apiTemplate);
+  const box = document.getElementById("songsList");
+  box.innerHTML = state.songs.map((s, i) => {
+    s.direct = !!s.direct;
+    s.vars = s.vars || {};
+    const varInputs = keys.map((k) =>
+      `<input data-k="var:${k}" data-i="${i}" data-scope="songs" class="w-md" value="${escapeAttr(s.vars[k] || "")}" placeholder="{${k}}" ${s.direct ? 'style="display:none"' : ""} />`
+    ).join("");
+    return `
+    <div class="row-item">
+      <span class="idx">#${i + 1}</span>
+      <input data-k="name" data-i="${i}" data-scope="songs" class="w-md" value="${escapeAttr(s.name)}" placeholder="歌曲名" />
+      <input data-k="artist" data-i="${i}" data-scope="songs" class="w-md" value="${escapeAttr(s.artist)}" placeholder="歌手" />
+      ${varInputs}
+      <input data-k="url" data-i="${i}" data-scope="songs" class="grow" value="${escapeAttr(s.url || "")}" placeholder="直链 URL（mp3）" ${s.direct ? "" : 'style="display:none"'} />
+      <label class="switch">
+        <input type="checkbox" ${s.direct ? "checked" : ""} onchange="toggleDirect(${i}, this)" />
+        使用直链
+      </label>
+      <div class="end">
+        <button class="danger" onclick="removeSong(${i})">删除</button>
+      </div>
+    </div>`;
+  }).join("");
+  bindSync(box);
+}
+
+function toggleDirect(i, el) {
+  state.songs[i].direct = el.checked;
+  renderSongs();
+}
+
+function addSong() {
+  const name = val("newNameSong"), artist = val("newArtist"), id = val("newId");
+  if (!name) return toast("歌曲名要填哦");
+  const vars = {};
+  const keys = extractVars(document.getElementById("apiTemplate").value || state.apiTemplate);
+  keys.forEach((k, idx) => { if (idx === 0 && id) vars[k] = id; });
+  state.songs.push({ name, artist, vars, url: "", direct: false });
+  document.getElementById("newNameSong").value = "";
+  document.getElementById("newArtist").value = "";
+  document.getElementById("newId").value = "";
+  renderSongs();
+  toast("已添加，记得保存");
+}
+
+function removeSong(i) {
+  state.songs.splice(i, 1);
+  renderSongs();
+}
+
+async function saveSongs() {
+  await api("/api/music", "PUT", {
+    apiTemplate: document.getElementById("apiTemplate").value.trim(),
+    songs: state.songs,
+  });
+  toast("音乐设置已保存，主页刷新即生效");
+}
+
+/* ---------- 联系方式 ---------- */
+
+function renderSocial() {
+  const box = document.getElementById("socialList");
+  box.innerHTML = social.map((s, i) => {
+    s.type = s.type === "contact" ? "contact" : "link";
+    s.info = s.info || "";
+    s.qr = s.qr || "";
+    return `
+    <div class="row-item">
+      <span class="idx">#${i + 1}</span>
+      <select class="w-md" onchange="pickIcon(this)">
+        ${iconOptions(s.icon)}
+      </select>
+      <input data-k="icon" data-i="${i}" data-scope="social" class="grow" value="${escapeAttr(s.icon)}" placeholder="图标地址" style="display:none" />
+      <input data-k="name" data-i="${i}" data-scope="social" class="w-sm" value="${escapeAttr(s.name)}" placeholder="名称" />
+      <input data-k="tip" data-i="${i}" data-scope="social" class="w-md" value="${escapeAttr(s.tip)}" placeholder="悬停提示" />
+      <select data-k="type" data-i="${i}" data-scope="social" class="w-md" onchange="toggleSocialType(${i}, this)">
+        <option value="link" ${s.type === "link" ? "selected" : ""}>跳转链接</option>
+        <option value="contact" ${s.type === "contact" ? "selected" : ""}>弹窗显示</option>
+      </select>
+      <input data-k="url" data-i="${i}" data-scope="social" class="grow" value="${escapeAttr(s.url)}" placeholder="链接 https://..." ${s.type === "link" ? "" : 'style="display:none"'} />
+      <input data-k="info" data-i="${i}" data-scope="social" class="w-md" value="${escapeAttr(s.info)}" placeholder="弹窗文字（QQ号/微信号）" ${s.type === "contact" ? "" : 'style="display:none"'} />
+      <input data-k="qr" data-i="${i}" data-scope="social" class="grow" value="${escapeAttr(s.qr)}" placeholder="二维码图片地址（选填）" ${s.type === "contact" ? "" : 'style="display:none"'} />
+      <div class="end">
+        <button class="danger" onclick="removeSocial(${i})">删除</button>
+      </div>
+    </div>`;
+  }).join("");
+  bindSync(box);
+  box.querySelectorAll(".row-item").forEach((row, i) => {
+    syncIconRow(row, social[i]?.icon);
+  });
+}
+
+function toggleSocialType(i, el) {
+  social[i].type = el.value;
+  renderSocial();
+}
+
+function addSocial() {
+  const name = val("socName"), tip = val("socTip");
+  const icon = document.getElementById("socIcon").value;
+  if (icon === "__custom__") return toast("请先选择具体图标");
+  if (!name) return toast("名称要填哦");
+  social.push({ name, icon, tip, url: "", type: "link", info: "", qr: "" });
+  document.getElementById("socName").value = "";
+  document.getElementById("socTip").value = "";
+  renderSocial();
+  toast("已添加，记得保存");
+}
+
+function removeSocial(i) {
+  social.splice(i, 1);
+  renderSocial();
+}
+
+async function saveSocial() {
+  const before = JSON.parse(JSON.stringify(social));
+  const saved = await api("/api/social", "PUT", { list: social });
+  let lost = false;
+  // 旧版服务端会丢弃 type/info/qr 字段——保留本地值并明确警告，绝不静默清空
+  social = before.map((localItem, i) => {
+    const srv = Array.isArray(saved) ? saved[i] : null;
+    if (!srv) {
+      lost = true;
+      return localItem;
+    }
+    const merged = { ...srv };
+    for (const k of ["type", "info", "qr"]) {
+      if (!(k in srv) && k in localItem && localItem[k]) {
+        merged[k] = localItem[k];
+        lost = true;
+      }
+    }
+    return merged;
+  });
+  if (Array.isArray(saved) && saved.length !== before.length) lost = true;
+  renderSocial();
+  if (lost) {
+    toast("⚠ 服务端为旧版本，弹窗类型/内容未真正保存！请更新 server/index.js 并 pm2 restart 后重新保存");
+  } else {
+    toast("联系方式已保存，主页刷新即生效");
+  }
+}
+
+/* ---------- UI 设置 ---------- */
+
+async function saveUi() {
+  await api("/api/ui", "PUT", {
+    showClockIcon: document.getElementById("uiShowClock").value === "on",
+    playerMode: document.getElementById("uiPlayerMode").value,
+  });
+  await api("/api/background", "PUT", {
+    type: document.getElementById("bgType").value,
+    url: val("bgUrl"),
+  });
+  toast("UI 设置已保存，主页刷新即生效");
+}
+
+// 一键切换为原版 UI（显示图标 + 一言打开播放器 + 默认背景），立即保存生效
+async function presetOriginalUI() {
+  document.getElementById("uiShowClock").value = "on";
+  document.getElementById("uiPlayerMode").value = "hitokoto";
+  document.getElementById("bgType").value = "default";
+  document.getElementById("bgUrl").value = "";
+  try {
+    await saveUi();
+    toast("已切换为原版 UI：图标显示 + 一言打开播放器 + 默认背景");
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function saveWeather() {
+  await api("/api/weather", "PUT", {
+    provider: document.getElementById("wxProvider").value,
+    city: val("wxCity"),
+    amapKey: val("wxKey"),
+  });
+  toast("天气配置已保存，主页刷新即生效");
+}
+
+/* ---------- init ---------- */
+
+async function init() {
+  document.getElementById("newIcon").innerHTML = iconOptions("/images/icon/github.png");
+  document.getElementById("socIcon").innerHTML = iconOptions("/images/icon/github.png");
+
+  const cfg = await api("/api/config");
+  state.links = cfg.links || [];
+  state.songs = (cfg.music && cfg.music.songs) || [];
+  state.apiTemplate = (cfg.music && cfg.music.apiTemplate) || "";
+  document.getElementById("apiTemplate").value = state.apiTemplate;
+  document.getElementById("bgType").value = (cfg.background && cfg.background.type) || "default";
+  document.getElementById("bgUrl").value = (cfg.background && cfg.background.url) || "";
+
+  // UI 设置
+  const ui = cfg.ui || {};
+  document.getElementById("uiShowClock").value = ui.showClockIcon ? "on" : "off";
+  document.getElementById("uiPlayerMode").value = ui.playerMode === "hitokoto" ? "hitokoto" : "external";
+
+  // 站点设置
+  const site = cfg.site || {};
+  document.getElementById("siteDomain").value = site.domain || "";
+  document.getElementById("siteTitle").value = site.title || "";
+  document.getElementById("siteDesc").value = site.description || "";
+  document.getElementById("siteKeywords").value = site.keywords || "";
+  document.getElementById("siteAuthor").value = site.author || "";
+  document.getElementById("siteIcp").value = site.icp || "";
+  document.getElementById("siteStart").value = site.start || "";
+  document.getElementById("siteDescHello").value = site.descHello || "";
+  document.getElementById("siteDescText").value = site.descText || "";
+
+  // 联系方式
+  social = cfg.social || [];
+  renderSocial();
+
+  // 天气
+  const wx = cfg.weather || {};
+  document.getElementById("wxProvider").value = wx.provider || "openmeteo";
+  document.getElementById("wxCity").value = wx.city || "";
+  document.getElementById("wxKey").value = wx.amapKey || "";
+
+  // 服务端版本检测：旧版会丢弃部分字段
+  if (!cfg.apiVersion || cfg.apiVersion < 4) {
+    toast("⚠ 服务端为旧版本（server/index.js 未更新），部分设置将无法保存，请更新后 pm2 restart");
+  }
+
+  renderLinks();
+  renderSongs();
+
+  document.getElementById("apiTemplate").addEventListener("input", () => {
+    renderVarChips();
+    renderSongs();
+  });
+  renderVarChips();
+}
+
+// 启动：先认证，通过后进入管理界面
+boot().catch(e => toast("加载失败：" + e.message));
+</script>
+</body>
+</html>
