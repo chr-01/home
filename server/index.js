@@ -25,8 +25,9 @@ const resolveServerFile = (name) => {
 
 // 可选 Upstash Redis 持久化（Vercel 冷启动不丢数据）：
 // 在环境变量里配置 UPSTASH_REDIS_REST_URL 与 UPSTASH_REDIS_REST_TOKEN 即自动启用
-const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL;
-const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
+// 兼容两种命名：Upstash 官方（UPSTASH_*）与 Vercel Storage 集成（KV_REST_API_*）
+const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 const REDIS_KEY = "home:data";
 
 const defaultData = () => ({

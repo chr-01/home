@@ -73,15 +73,25 @@ bash -c "$(curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/chr
 
 #### 方式二：Vercel 部署
 
-1. Fork 本仓库，登录 [Vercel](https://vercel.com) 导入仓库（框架选 Vite，其余默认，直接 Deploy）
-2. （可选）配置环境变量让**后台数据永久保存**：
-   - 注册 [Upstash Redis](https://upstash.com)（免费）创建数据库
-   - 在 Vercel 项目 Settings → Environment Variables 添加：
-     `UPSTASH_REDIS_REST_URL` 和 `UPSTASH_REDIS_REST_TOKEN`
-3. （可选）构建期文案定制：添加 `VITE_*` 环境变量（见下方配置表）
+> ⚠️ Vercel 部署**强制要求配置数据库环境变量**（后台保存数据依赖它），未配置时构建会直接失败并给出指引。
 
-> **注意**：未配置 Upstash 时，Vercel 上后台的修改仅在函数实例存活期间有效（冷启动后重置），
-> 适合快速体验；长期使用请选方式一（VPS）或配置 Upstash。
+1. Fork 本仓库，登录 [Vercel](https://vercel.com) → **Add New → Project** 导入仓库（框架选 Vite，其余默认）Deploy
+2. **创建数据库（必做）**：
+   - 在 Vercel 项目页面左侧菜单点 **Storage** → **Create** → 选择 **Upstash for Redis**（有免费套餐）
+   - 创建数据库（名字随意），创建完成后点 **Connect to Project** 选择你的项目——环境变量会**自动注入**
+   - 也可以在数据库的 `.env.local` 标签页里手动把 `KV_REST_API_URL` 和 `KV_REST_API_TOKEN` 两项复制到项目 Settings → Environment Variables
+3. **重新 Deploy 一次**（环境变量只对新部署生效）
+4. （可选）构建期文案定制：添加 `VITE_*` 环境变量（见下方配置表）
+
+两种变量命名都支持（任选其一即可）：
+
+| 来源 | 变量名 |
+|---|---|
+| Vercel Storage 集成（自动注入） | `KV_REST_API_URL` + `KV_REST_API_TOKEN` |
+| Upstash 控制台（手动配置） | `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` |
+
+> 后台数据保存在 Upstash 中，**重新部署 / 冷启动都不会丢失**。
+> 若不想要数据库又只是想看看效果：本地 `npm run dev` 即可（无需数据库）。
 
 #### 方式三：手动部署
 
