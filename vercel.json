@@ -3,7 +3,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.js": {
-      "includeFiles": ["server/**"]
+      "includeFiles": "server/**"
     }
   },
   "rewrites": [

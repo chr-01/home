@@ -12,6 +12,17 @@ const dataFile = process.env.VERCEL
 const distDir = path.join(__dirname, "..", "dist");
 const PORT = process.env.PORT || 8050;
 
+// 兼容不同运行目录（本地 server/ 与 Vercel 打包后的目录结构）
+const resolveServerFile = (name) => {
+  const candidates = [
+    path.join(__dirname, name),
+    path.join(__dirname, "..", "server", name),
+    path.join(process.cwd(), "server", name),
+  ];
+  for (const p of candidates) if (fs.existsSync(p)) return p;
+  return candidates[0];
+};
+
 // 可选 Upstash Redis 持久化（Vercel 冷启动不丢数据）：
 // 在环境变量里配置 UPSTASH_REDIS_REST_URL 与 UPSTASH_REDIS_REST_TOKEN 即自动启用
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL;
@@ -459,7 +470,7 @@ app.get("/api/weather-now", async (req, res) => {
 /* ---------------- 后台管理页 ---------------- */
 
 app.get(["/admin", "/admin/"], (req, res) => {
-  res.sendFile(path.join(__dirname, "admin.html"));
+  res.sendFile(resolveServerFile("admin.html"));
 });
 
 /* ---------------- 前端静态资源 ---------------- */
