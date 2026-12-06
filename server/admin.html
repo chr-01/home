@@ -254,7 +254,7 @@
   <section class="page" id="page-links">
     <div class="card">
       <h2><span class="dot"></span>网站列表</h2>
-      <p class="desc">主页右侧的网站卡片。图标从下拉里选，选"自定义"可填任意图标地址。</p>
+      <p class="desc">主页右侧的网站卡片。图标选择 Font Awesome 名称（Cloud、Compass、Book 等），与主页卡片图标一一对应。</p>
       <div id="linksList"></div>
       <div class="add-bar">
         <select id="newIcon" style="width:130px"></select>
@@ -468,6 +468,16 @@ const ICON_PRESETS = [
   { name: "微信", icon: "/images/icon/wechat.png" },
 ];
 
+const SITE_ICONS = [
+  "Link", "Blog", "CompactDisc", "Cloud", "Compass", "Book", "Fire", "LaptopCode",
+  "Home", "User", "Music", "Video", "Camera", "Gamepad", "Code", "Terminal", "Database",
+  "Server", "Globe", "Folder", "Star", "Heart", "Rocket", "ShoppingBag", "Newspaper",
+  "GraduationCap", "Flask", "Leaf", "Coffee", "Gift", "Tag", "Flag", "Bell", "Lock",
+  "Key", "Search", "Comments", "Envelope", "Phone", "Image", "Palette", "Wrench",
+  "Bug", "Wifi", "Microchip", "Briefcase", "Boxes", "Bookmark", "Trophy", "PuzzlePiece",
+  "Film", "Print", "Qrcode", "Map", "ShoppingCart", "Microphone", "PaintBrush",
+];
+
 function iconOptions(selectedIcon) {
   const opts = ICON_PRESETS.map((p) =>
     `<option value="${p.icon}" ${p.icon === selectedIcon ? "selected" : ""}>${p.name}</option>`
@@ -475,6 +485,12 @@ function iconOptions(selectedIcon) {
   const isCustom = selectedIcon && !ICON_PRESETS.some((p) => p.icon === selectedIcon);
   opts.push(`<option value="__custom__" ${isCustom ? "selected" : ""}>自定义</option>`);
   return opts.join("");
+}
+
+function siteIconOptions(selectedIcon) {
+  return SITE_ICONS.map((name) =>
+    `<option value="${name}" ${name === selectedIcon ? "selected" : ""}>${name}</option>`
+  ).join("");
 }
 
 /* ---------- 认证 ---------- */
@@ -610,10 +626,10 @@ function renderLinks() {
   box.innerHTML = state.links.map((l, i) => `
     <div class="row-item">
       <span class="idx">#${i + 1}</span>
-      <select class="w-md" onchange="pickIcon(this)">
-        ${iconOptions(l.icon)}
+      <select class="w-md" onchange="pickSiteIcon(this)">
+        ${siteIconOptions(l.icon)}
       </select>
-      <input data-k="icon" data-i="${i}" data-scope="links" class="grow" value="${escapeAttr(l.icon)}" placeholder="图标地址" style="display:none" />
+      <input data-k="icon" data-i="${i}" data-scope="links" type="hidden" value="${escapeAttr(l.icon)}" />
       <input data-k="name" data-i="${i}" data-scope="links" class="w-md" value="${escapeAttr(l.name)}" placeholder="名称" />
       <input data-k="link" data-i="${i}" data-scope="links" class="grow" value="${escapeAttr(l.link)}" placeholder="链接 https://..." />
       <div class="end">
@@ -621,10 +637,12 @@ function renderLinks() {
       </div>
     </div>`).join("");
   bindSync(box);
-  // 初始状态：自定义图标时显示输入框
-  box.querySelectorAll(".row-item").forEach((row, i) => {
-    syncIconRow(row, state.links[i]?.icon);
-  });
+}
+
+function pickSiteIcon(sel) {
+  const custom = sel.closest(".row-item").querySelector("input[data-k=icon]");
+  custom.value = sel.value;
+  custom.dispatchEvent(new Event("input"));
 }
 
 function pickIcon(sel) {
@@ -676,7 +694,6 @@ function bindSync(box) {
 function addLink() {
   const name = val("newName"), link = val("newLink");
   const icon = document.getElementById("newIcon").value;
-  if (icon === "__custom__") return toast("请先选择具体图标");
   if (!name || !link) return toast("名称和链接都要填哦");
   state.links.push({ icon, name, link });
   document.getElementById("newName").value = "";
@@ -897,7 +914,7 @@ async function saveWeather() {
 /* ---------- init ---------- */
 
 async function init() {
-  document.getElementById("newIcon").innerHTML = iconOptions("/images/icon/github.png");
+  document.getElementById("newIcon").innerHTML = siteIconOptions("Link");
   document.getElementById("socIcon").innerHTML = iconOptions("/images/icon/github.png");
 
   const cfg = await api("/api/config");
